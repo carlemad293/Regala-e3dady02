@@ -1,5 +1,6 @@
 name: Deploy Flutter web to GitHub Pages
 
+# Trigger a fresh publish after Pages was paused.
 on:
   push:
     branches:

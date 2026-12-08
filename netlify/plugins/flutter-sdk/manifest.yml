@@ -1,0 +1,4 @@
+name: netlify-plugin-flutter
+inputs:
+  - name: channel
+    description: 'Ignored: the Flutter version is pinned in netlify.toml'

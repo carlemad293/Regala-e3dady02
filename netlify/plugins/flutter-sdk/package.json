@@ -1,0 +1,8 @@
+{
+  "name": "netlify-plugin-flutter",
+  "version": "1.1.0-local",
+  "description": "Local stand-in for the dashboard-installed netlify-plugin-flutter. Flutter is installed by the build command in netlify.toml instead.",
+  "type": "module",
+  "main": "index.js",
+  "private": true
+}

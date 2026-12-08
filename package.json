@@ -1,0 +1,8 @@
+{
+  "name": "regala-e3dady-netlify",
+  "private": true,
+  "description": "Build tooling for Netlify only; the app itself is a Flutter project (see pubspec.yaml).",
+  "devDependencies": {
+    "netlify-plugin-flutter": "file:./netlify/plugins/flutter-sdk"
+  }
+}

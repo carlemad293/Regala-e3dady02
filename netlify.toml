@@ -1,0 +1,29 @@
+[build]
+  publish = "build/web"
+  # Netlify's build image doesn't include Flutter, so download a pinned SDK release archive first.
+  command = """
+    export FLUTTER_VERSION=3.32.8 &&
+    if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+      curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" | tar -xJ -C "$HOME";
+    fi &&
+    export PATH="$HOME/flutter/bin:$PATH" &&
+    flutter config --no-analytics &&
+    flutter pub get &&
+    flutter build web --release
+  """
+
+# Always revalidate the HTML/bootstrap so new deploys aren't stuck behind stale caches.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/flutter_bootstrap.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/flutter_service_worker.js"
+  [headers.values]
+    Cache-Control = "no-cache"

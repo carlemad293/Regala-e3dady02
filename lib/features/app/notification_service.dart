@@ -8,7 +8,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:cloud_functions/cloud_functions.dart';
-import 'dart:io';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
@@ -75,7 +74,7 @@ class NotificationService {
       });
 
       // For iOS, retry token generation after a delay to allow APNS token to be set
-      if (!kIsWeb && Platform.isIOS) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
         // Try multiple times with increasing delays
         for (int i = 1; i <= 3; i++) {
           Future.delayed(Duration(seconds: i * 3), () async {
@@ -142,7 +141,7 @@ class NotificationService {
         }
 
         // For iOS, get APNS token first if not available
-        if (!kIsWeb && Platform.isIOS) {
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
           print('iOS platform detected, checking APNS token...');
           try {
             String? apnsToken = await _firebaseMessaging.getAPNSToken();
@@ -246,9 +245,9 @@ class NotificationService {
   String _getPlatform() {
     if (kIsWeb) {
       return 'web';
-    } else if (!kIsWeb && Platform.isIOS) {
+    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       return 'ios';
-    } else if (Platform.isAndroid) {
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
       return 'android';
     }
     return 'unknown';

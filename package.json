@@ -3,6 +3,10 @@
   "private": true,
   "description": "Build tooling for Netlify only; the app itself is a Flutter project (see pubspec.yaml).",
   "devDependencies": {
-    "netlify-plugin-flutter": "file:./netlify/plugins/flutter-sdk"
+    "netlify-plugin-flutter": "file:./netlify/plugins/flutter-sdk",
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
   }
 }

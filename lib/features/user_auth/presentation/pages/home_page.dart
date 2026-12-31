@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:async'; // Add Timer import
 import 'dart:ui'; // Add ImageFilter import
+import 'dart:math' as math;
 import 'dart:convert'; // Add jsonEncode import
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -194,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   SizedBox(height: 8),
                   Container(
-                    width: MediaQuery.of(context).size.width * 0.9,
+                    width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0),
                     padding: EdgeInsets.all(16),
                     child: InkWell(
                       onTap: () {
@@ -288,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? Color(0xFF2A2A2A).withOpacity(0.2)
                         : Colors.white.withOpacity(0.2),
                     child: Container(
-                      width: MediaQuery.of(context).size.width * 0.9,
+                      width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0),
                       padding: EdgeInsets.all(16),
                       child: Column(
                         children: [
@@ -341,7 +342,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        width: MediaQuery.of(context).size.width * 0.9,
+                        width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0),
                         padding:
                             EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                         child: Row(
@@ -587,7 +588,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 18.0, sigmaY: 18.0),
               child: Container(
-                width: MediaQuery.of(context).size.width * 0.90,
+                width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0)0,
                 constraints: BoxConstraints(
                   maxWidth: 600,
                 ),
@@ -931,7 +932,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 18.0, sigmaY: 18.0),
                       child: Container(
-                        width: MediaQuery.of(context).size.width * 0.90,
+                        width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0)0,
                         constraints: BoxConstraints(
                           maxWidth: 600,
                         ),
@@ -1475,7 +1476,7 @@ class _TodayEventsCardState extends State<TodayEventsCard> {
           ? Color(0xFF2A2A2A).withOpacity(0.2)
           : Colors.white.withOpacity(0.2),
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
+        width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0),
         padding: EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

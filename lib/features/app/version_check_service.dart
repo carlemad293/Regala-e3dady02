@@ -1,8 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 class VersionCheckService {
   static Future<Map<String, dynamic>> checkVersion() async {
@@ -27,7 +26,7 @@ class VersionCheckService {
       String fullCurrentVersion = '$currentVersion+$buildNumber';
 
       print('Current app version: $fullCurrentVersion');
-      print('Platform: ${Platform.isIOS ? 'iOS' : 'Android'}');
+      print('Platform: ${defaultTargetPlatform == TargetPlatform.iOS ? 'iOS' : 'Android'}');
 
       // Get required version from Firestore
       DocumentSnapshot doc = await FirebaseFirestore.instance
@@ -42,7 +41,7 @@ class VersionCheckService {
           'updateLink': '',
           'currentVersion': currentVersion,
           'requiredVersion': currentVersion,
-          'platform': Platform.isIOS ? 'ios' : 'android',
+          'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
         };
       }
 
@@ -52,7 +51,7 @@ class VersionCheckService {
       String requiredVersion;
       String updateLink;
 
-      if (Platform.isIOS) {
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
         requiredVersion =
             data['ios_version'] ?? data['current_version'] ?? currentVersion;
         updateLink = data['ios_update_link'] ?? data['update_link'] ?? '';
@@ -74,7 +73,7 @@ class VersionCheckService {
         'updateLink': updateLink,
         'currentVersion': currentVersion,
         'requiredVersion': requiredVersion,
-        'platform': Platform.isIOS ? 'ios' : 'android',
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
       };
     } catch (e) {
       print('Error checking version: $e');
@@ -84,7 +83,7 @@ class VersionCheckService {
         'updateLink': '',
         'currentVersion': '2.0.0',
         'requiredVersion': '2.0.0',
-        'platform': Platform.isIOS ? 'ios' : 'android',
+        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
         'error': e.toString(),
       };
     }

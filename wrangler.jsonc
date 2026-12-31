@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "regala-e3dady02",
+  "main": "cloudflare-worker/src/index.js",
+  "compatibility_date": "2026-12-31",
+  "workers_dev": true,
+  "vars": {
+    "FIREBASE_PROJECT_ID": "dma-app-a8112"
+  }
+}

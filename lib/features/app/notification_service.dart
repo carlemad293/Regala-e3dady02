@@ -50,7 +50,10 @@ class NotificationService {
       print('User granted permission: ${settings.authorizationStatus}');
 
       // Initialize local notifications
-      await _initializeLocalNotifications();
+      // The local-notifications plugin is mobile-only; browsers use FCM directly.
+      if (!kIsWeb) {
+        await _initializeLocalNotifications();
+      }
 
       // For web, check if service worker is available
       if (kIsWeb) {
@@ -72,7 +75,7 @@ class NotificationService {
       });
 
       // For iOS, retry token generation after a delay to allow APNS token to be set
-      if (Platform.isIOS) {
+      if (!kIsWeb && Platform.isIOS) {
         // Try multiple times with increasing delays
         for (int i = 1; i <= 3; i++) {
           Future.delayed(Duration(seconds: i * 3), () async {
@@ -139,7 +142,7 @@ class NotificationService {
         }
 
         // For iOS, get APNS token first if not available
-        if (Platform.isIOS) {
+        if (!kIsWeb && Platform.isIOS) {
           print('iOS platform detected, checking APNS token...');
           try {
             String? apnsToken = await _firebaseMessaging.getAPNSToken();
@@ -178,6 +181,7 @@ class NotificationService {
   }
 
   Future<void> _initializeLocalNotifications() async {
+    if (kIsWeb) return;
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
@@ -242,7 +246,7 @@ class NotificationService {
   String _getPlatform() {
     if (kIsWeb) {
       return 'web';
-    } else if (Platform.isIOS) {
+    } else if (!kIsWeb && Platform.isIOS) {
       return 'ios';
     } else if (Platform.isAndroid) {
       return 'android';
@@ -416,6 +420,7 @@ class NotificationService {
     required DateTime scheduledDate,
     Map<String, dynamic>? payload,
   }) async {
+    if (kIsWeb) return;
     await _localNotifications.zonedSchedule(
       id,
       title,
@@ -446,11 +451,13 @@ class NotificationService {
 
   // Method to cancel a scheduled notification
   Future<void> cancelNotification(int id) async {
+    if (kIsWeb) return;
     await _localNotifications.cancel(id);
   }
 
   // Method to cancel all notifications
   Future<void> cancelAllNotifications() async {
+    if (kIsWeb) return;
     await _localNotifications.cancelAll();
   }
 

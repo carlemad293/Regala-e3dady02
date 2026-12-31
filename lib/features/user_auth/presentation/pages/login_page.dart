@@ -232,7 +232,9 @@ class _SignInScreenState extends State<SignInScreen> {
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: Container(
-                    width: 500,
+                    width: MediaQuery.of(context).size.width < 550
+                        ? MediaQuery.of(context).size.width - 50
+                        : 500,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 24.0, vertical: 20.0),
                     child: AutofillGroup(

@@ -3,9 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:file_saver/file_saver.dart';
 import 'dart:convert';
@@ -292,15 +290,8 @@ class _AdminUniversalPointsScreenState
             .child('profile_images')
             .child('$userId.png');
 
-        if (kIsWeb) {
-          // Web platform
-          final bytes = await image.readAsBytes();
-          await storageRef.putData(bytes);
-        } else {
-          // Mobile platform
-          final file = File(image.path);
-          await storageRef.putFile(file);
-        }
+        // XFile.readAsBytes works on both browsers and mobile devices.
+        await storageRef.putData(await image.readAsBytes());
 
         // Get download URL
         final downloadUrl = await storageRef.getDownloadURL();

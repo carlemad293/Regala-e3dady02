@@ -588,7 +588,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 18.0, sigmaY: 18.0),
               child: Container(
-                width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0)0,
+                width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0),
                 constraints: BoxConstraints(
                   maxWidth: 600,
                 ),
@@ -932,7 +932,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 18.0, sigmaY: 18.0),
                       child: Container(
-                        width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0)0,
+                        width: math.min(MediaQuery.of(context).size.width * 0.9, 1080.0),
                         constraints: BoxConstraints(
                           maxWidth: 600,
                         ),

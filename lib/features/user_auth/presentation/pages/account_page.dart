@@ -87,21 +87,19 @@ class _AccountScreenPageState extends State<AccountScreen>
       final legacy = data['points_history'] as List<dynamic>? ?? [];
       final historyCollection = _userDoc.collection('points_history');
       if (legacy.isNotEmpty) {
-        final existing = await historyCollection.limit(1).get();
-        if (existing.docs.isEmpty) {
-          for (var offset = 0; offset < legacy.length; offset += 400) {
-            final batch = FirebaseFirestore.instance.batch();
-            final limit = (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
-            for (var index = offset; index < limit; index++) {
-              final item = Map<String, dynamic>.from(legacy[index] as Map);
-              batch.set(historyCollection.doc('legacy_${index.toString().padLeft(8, '0')}'), {
-                'points': item['points'],
-                'timestamp': item['timestamp'],
-                'legacyIndex': index,
-              });
-            }
-            await batch.commit();
+        // Deterministic IDs make retries safe if a previous batch was interrupted.
+        for (var offset = 0; offset < legacy.length; offset += 400) {
+          final batch = FirebaseFirestore.instance.batch();
+          final limit = (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
+          for (var index = offset; index < limit; index++) {
+            final item = Map<String, dynamic>.from(legacy[index] as Map);
+            batch.set(historyCollection.doc('legacy_${index.toString().padLeft(8, '0')}'), {
+              'points': item['points'],
+              'timestamp': item['timestamp'],
+              'legacyIndex': index,
+            });
           }
+          await batch.commit();
         }
         await _userDoc.update({'points_history': FieldValue.delete()});
       }
@@ -770,20 +768,12 @@ class _AccountScreenPageState extends State<AccountScreen>
 
                 if (mounted) {
                   // Navigate to login screen
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (context) => SignInScreen()),
-                    (route) => false,
-                  );
+                  context.go('/login');
                 }
               } catch (e) {
                 print('Logout error: $e');
                 if (mounted) {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (context) => SignInScreen()),
-                    (route) => false,
-                  );
+                  context.go('/login');
                 }
               }
             },

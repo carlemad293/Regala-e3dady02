@@ -89,29 +89,29 @@ class _AccountScreenPageState extends State<AccountScreen>
 
           // Load points history
           final historyData = data['points_history'] as List<dynamic>? ?? [];
-          final parsedHistory = historyData.map((item) {
+
+          // Sample raw Firestore entries before timestamp conversion and model
+          // allocation so both parsing and chart rendering stay bounded.
+          const maxChartPoints = 32;
+          final sampledHistory = <dynamic>[];
+          if (historyData.length > maxChartPoints) {
+            for (var i = 0; i < maxChartPoints; i++) {
+              final index = (i * (historyData.length - 1) /
+                      (maxChartPoints - 1))
+                  .round();
+              sampledHistory.add(historyData[index]);
+            }
+          } else {
+            sampledHistory.addAll(historyData);
+          }
+
+          _pointsHistory = sampledHistory.map((item) {
             final map = item as Map<String, dynamic>;
             return PointsHistory(
               points: (map['points'] as num).toInt(),
               timestamp: (map['timestamp'] as Timestamp).toDate(),
             );
           }).toList();
-
-          // Keep the graph responsive on web when a profile has a long history.
-          // Preserve the first and latest records while evenly sampling the rest.
-          const maxChartPoints = 48;
-          if (parsedHistory.length > maxChartPoints) {
-            final sampled = <PointsHistory>[];
-            for (var i = 0; i < maxChartPoints; i++) {
-              final index = (i * (parsedHistory.length - 1) /
-                      (maxChartPoints - 1))
-                  .round();
-              sampled.add(parsedHistory[index]);
-            }
-            _pointsHistory = sampled;
-          } else {
-            _pointsHistory = parsedHistory;
-          }
 
           // Only modify history if it exists but doesn't start with zero
           if (_pointsHistory.isNotEmpty && _pointsHistory.first.points > 0) {
@@ -945,57 +945,37 @@ class PointsProgressCard extends StatelessWidget {
                     ),
                   ),
                   borderData: FlBorderData(show: false),
+                  backgroundColor:
+                      isDark ? const Color(0xFF2A2A2A) : Colors.white,
                   lineBarsData: [
-                    ...pointsHistory
-                        .asMap()
-                        .entries
-                        .map((entry) {
-                          if (entry.key == 0) return null;
-
-                          final currentPoint = entry.value.points.toDouble();
-                          final previousPoint =
-                              pointsHistory[entry.key - 1].points.toDouble();
-                          final isIncreasing = currentPoint >= previousPoint;
-
-                          return LineChartBarData(
-                            spots: [
-                              FlSpot((entry.key - 1).toDouble(), previousPoint),
-                              FlSpot(entry.key.toDouble(), currentPoint),
-                            ],
-                            isCurved: true,
-                            curveSmoothness: 0.7,
-                            color: isIncreasing ? Colors.green : Colors.red,
-                            barWidth: 3,
-                            isStrokeCapRound: true,
-                            dotData: FlDotData(
-                              show: true,
-                              getDotPainter: (spot, percent, barData, index) {
-                                return FlDotCirclePainter(
-                                  radius: 4,
-                                  color:
-                                      isIncreasing ? Colors.green : Colors.red,
-                                  strokeWidth: 2,
-                                  strokeColor:
-                                      isDark ? Colors.white : Colors.white,
-                                );
-                              },
-                            ),
-                            belowBarData: BarAreaData(
-                              show: true,
-                              color: (isIncreasing ? Colors.green : Colors.red)
-                                  .withValues(alpha: 0.1),
-                            ),
-                          );
-                        })
-                        .whereType<LineChartBarData>()
-                        .toList(),
+                    LineChartBarData(
+                      spots: pointsHistory
+                          .asMap()
+                          .entries
+                          .map((entry) => FlSpot(
+                                entry.key.toDouble(),
+                                entry.value.points.toDouble(),
+                              ))
+                          .toList(growable: false),
+                      isCurved: false,
+                      color: Colors.blueAccent,
+                      barWidth: 3,
+                      isStrokeCapRound: true,
+                      dotData: FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: Colors.blueAccent.withValues(alpha: 0.10),
+                      ),
+                    ),
                   ],
                   minY: 0,
-                  maxY: pointsHistory
-                          .map((e) => e.points.toDouble())
-                          .reduce((a, b) => a > b ? a : b) *
-                      1.1,
+                  maxY: (pointsHistory
+                              .map((e) => e.points.toDouble())
+                              .reduce((a, b) => a > b ? a : b) *
+                          1.1)
+                      .clamp(1.0, double.infinity).toDouble(),
                 ),
+                duration: Duration.zero,
               ),
             ),
             SizedBox(height: 16),

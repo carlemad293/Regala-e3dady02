@@ -894,7 +894,7 @@ class PointsProgressCard extends StatelessWidget {
                     // black/white plot rectangle appears in either theme.
                     backgroundColor:
                         isDark ? const Color(0xFF2A2A2A) : Colors.white,
-                  gridData: FlGridData(
+                    gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,
                     horizontalInterval: 1,

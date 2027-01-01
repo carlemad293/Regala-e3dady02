@@ -167,7 +167,7 @@ class _WebStartupScreenState extends State<WebStartupScreen> {
       );
 
       if (user == null) {
-        if (mounted) setState(() => _destination = const SignInScreen());
+        if (mounted) setState(() => _destination = SignInScreen());
         return;
       }
 
@@ -178,7 +178,7 @@ class _WebStartupScreenState extends State<WebStartupScreen> {
 
       if (!snapshot.exists) {
         await FirebaseAuth.instance.signOut();
-        if (mounted) setState(() => _destination = const SignInScreen());
+        if (mounted) setState(() => _destination = SignInScreen());
         return;
       }
 
@@ -188,7 +188,7 @@ class _WebStartupScreenState extends State<WebStartupScreen> {
       }
     } catch (error) {
       debugPrint('Web session restoration failed: $error');
-      if (mounted) setState(() => _destination = const SignInScreen());
+      if (mounted) setState(() => _destination = SignInScreen());
     }
   }
 

@@ -973,7 +973,7 @@ class PointsProgressCard extends StatelessWidget {
                               .map((e) => e.points.toDouble())
                               .reduce((a, b) => a > b ? a : b) *
                           1.1)
-                      .clamp(1, double.infinity),
+                      .clamp(1.0, double.infinity).toDouble(),
                 ),
                 duration: Duration.zero,
               ),

@@ -139,6 +139,10 @@ class _AuthRefreshNotifier extends ChangeNotifier {
   }
 }
 final _authRefreshNotifier = _AuthRefreshNotifier();
+Widget _authLoadingPage() => const Scaffold(
+  body: Center(child: CircularProgressIndicator()),
+);
+
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
   refreshListenable: _authRefreshNotifier,
@@ -154,16 +158,20 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/login', builder: (context, state) => SignInScreen()),
     GoRoute(path: '/home', builder: (context, state) {
       final user = FirebaseAuth.instance.currentUser;
-      return user == null ? const SplashScreen() : HomeScreen(user: user, points: 0);
+      return user == null ? _authLoadingPage() : HomeScreen(user: user, points: 0);
     }),
     GoRoute(path: '/account', builder: (context, state) {
       final user = FirebaseAuth.instance.currentUser;
-      return user == null ? const SplashScreen() : AccountScreen(user: user);
+      return user == null ? _authLoadingPage() : AccountScreen(user: user);
     }),
     GoRoute(path: '/points', builder: (context, state) =>
-      PointScreen(isAdmin: state.uri.queryParameters['admin'] == 'true')),
-    GoRoute(path: '/help', builder: (context, state) => HelpScreen()),
-    GoRoute(path: '/organizer', builder: (context, state) => DawraOrganizerScreen()),
+      FirebaseAuth.instance.currentUser == null
+          ? _authLoadingPage()
+          : PointScreen(isAdmin: state.uri.queryParameters['admin'] == 'true')),
+    GoRoute(path: '/help', builder: (context, state) =>
+      FirebaseAuth.instance.currentUser == null ? _authLoadingPage() : HelpScreen()),
+    GoRoute(path: '/organizer', builder: (context, state) =>
+      FirebaseAuth.instance.currentUser == null ? _authLoadingPage() : DawraOrganizerScreen()),
   ],
 );
 class MyApp extends StatelessWidget {

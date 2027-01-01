@@ -1,16 +1,23 @@
+import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:regala_e3dady/features/app/splash_screen/splash_screen.dart';
 import 'package:regala_e3dady/features/app/notification_service.dart';
 import 'package:provider/provider.dart';
 import 'package:regala_e3dady/features/app/theme/theme_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
+import 'package:regala_e3dady/features/user_auth/presentation/pages/login_page.dart';
+import 'package:regala_e3dady/features/user_auth/presentation/pages/home_page.dart';
+import 'package:regala_e3dady/features/user_auth/presentation/pages/account_page.dart';
+import 'package:regala_e3dady/features/user_auth/presentation/pages/points_page.dart';
+import 'package:regala_e3dady/features/user_auth/presentation/pages/help_page.dart';
+import 'package:regala_e3dady/features/user_auth/presentation/pages/dawra_organizer_screen.dart';
 
 // Background message handler function
 @pragma('vm:entry-point')
@@ -84,6 +91,7 @@ Future<void> initializeFirebase() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) usePathUrlStrategy();
 
   // Initialize Firebase
   await initializeFirebase();
@@ -115,25 +123,74 @@ void main() async {
   }
 }
 
+class _AuthRefreshNotifier extends ChangeNotifier {
+  _AuthRefreshNotifier() {
+    _subscription = FirebaseAuth.instance.authStateChanges().listen((_) {
+      isReady = true;
+      notifyListeners();
+    });
+  }
+  late final StreamSubscription<User?> _subscription;
+  bool isReady = false;
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+final _authRefreshNotifier = _AuthRefreshNotifier();
+Widget _authLoadingPage() => const Scaffold(
+  body: Center(child: CircularProgressIndicator()),
+);
+
+final GoRouter appRouter = GoRouter(
+  initialLocation: '/',
+  refreshListenable: _authRefreshNotifier,
+  redirect: (context, state) {
+    if (!_authRefreshNotifier.isReady || state.matchedLocation == '/') return null;
+    final signedIn = FirebaseAuth.instance.currentUser != null;
+    if (!signedIn && state.matchedLocation != '/login') return '/login';
+    if (signedIn && state.matchedLocation == '/login') return '/home';
+    return null;
+  },
+  routes: [
+    GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
+    GoRoute(path: '/login', builder: (context, state) => SignInScreen()),
+    GoRoute(path: '/home', builder: (context, state) {
+      final user = FirebaseAuth.instance.currentUser;
+      return user == null ? _authLoadingPage() : HomeScreen(user: user, points: 0);
+    }),
+    GoRoute(path: '/account', builder: (context, state) {
+      final user = FirebaseAuth.instance.currentUser;
+      return user == null ? _authLoadingPage() : AccountScreen(user: user);
+    }),
+    GoRoute(path: '/points', builder: (context, state) =>
+      FirebaseAuth.instance.currentUser == null
+          ? _authLoadingPage()
+          : PointScreen(isAdmin: state.uri.queryParameters['admin'] == 'true')),
+    GoRoute(path: '/help', builder: (context, state) =>
+      FirebaseAuth.instance.currentUser == null ? _authLoadingPage() : HelpScreen()),
+    GoRoute(path: '/organizer', builder: (context, state) =>
+      FirebaseAuth.instance.currentUser == null ? _authLoadingPage() : DawraOrganizerScreen()),
+  ],
+);
 class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-
     final lightTheme = _buildLiquidGlassTheme(Brightness.light);
     final darkTheme = _buildLiquidGlassTheme(Brightness.dark);
-
     return AnimatedTheme(
       data: themeProvider.themeMode == ThemeMode.dark ? darkTheme : lightTheme,
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeInOut,
-      child: MaterialApp(
+      child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         title: "Regala e3dady",
         themeMode: themeProvider.themeMode,
         theme: lightTheme,
         darkTheme: darkTheme,
-        home: SplashScreen(),
+        routerConfig: appRouter,
       ),
     );
   }
@@ -330,36 +387,6 @@ ThemeData _buildLiquidGlassTheme(Brightness brightness) {
     ),
     visualDensity: VisualDensity.standard,
   );
-}
-
-Future<bool> _checkLoginStatus() async {
-  final prefs = await SharedPreferences.getInstance();
-  final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-
-  if (isLoggedIn) {
-    final secureStorage = FlutterSecureStorage();
-    final email = await secureStorage.read(key: 'email');
-    final password = await secureStorage.read(key: 'password');
-
-    if (email != null && password != null) {
-      try {
-        final userCredential =
-            await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email,
-          password: password,
-        );
-
-        if (userCredential.user != null) {
-          return true;
-        }
-      } catch (e) {
-        print('Auto-login check failed: $e');
-        await secureStorage.deleteAll();
-        await prefs.setBool('isLoggedIn', false);
-      }
-    }
-  }
-  return false;
 }
 
 Future<Map<String, dynamic>> _getUserData() async {

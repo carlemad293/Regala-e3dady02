@@ -5,16 +5,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 
 import 'package:regala_e3dady/features/app/theme/theme_provider.dart';
-import '../account_page.dart';
-import '../help_page.dart';
-import '../home_page.dart';
-import '../points_page.dart' show PointScreen;
-import '../dawra_organizer_screen.dart';
 
 class AppDrawer extends StatefulWidget {
   final User user;
@@ -145,14 +141,7 @@ class _AppDrawerState extends State<AppDrawer> {
                       title: 'Home',
                       onTap: () {
                         Navigator.pop(context);
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                HomeScreen(user: widget.user, points: 0),
-                          ),
-                          (route) => false,
-                        );
+                        context.go('/home');
                       },
                     ),
                     const Divider(),
@@ -161,12 +150,7 @@ class _AppDrawerState extends State<AppDrawer> {
                       title: 'Account',
                       onTap: () {
                         Navigator.pop(context);
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AccountScreen(user: widget.user),
-                          ),
-                        );
+                        context.go('/account');
                       },
                     ),
                     const Divider(),
@@ -175,10 +159,7 @@ class _AppDrawerState extends State<AppDrawer> {
                       title: 'Help',
                       onTap: () {
                         Navigator.pop(context);
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (_) => HelpScreen()),
-                        );
+                        context.go('/help');
                       },
                     ),
                     const Divider(),
@@ -187,14 +168,8 @@ class _AppDrawerState extends State<AppDrawer> {
                       title: 'Points',
                       onTap: () async {
                         Navigator.pop(context);
-                        bool isAdmin =
-                            await _checkIfAdmin(widget.user.email ?? '');
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => PointScreen(isAdmin: isAdmin),
-                          ),
-                        );
+                        final isAdmin = await _checkIfAdmin(widget.user.email ?? '');
+                        if (mounted) context.go('/points?admin=${isAdmin ? 'true' : 'false'}');
                       },
                     ),
                     const Divider(),
@@ -217,11 +192,7 @@ class _AppDrawerState extends State<AppDrawer> {
                       title: 'Organizer',
                       onTap: () {
                         Navigator.pop(context);
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => DawraOrganizerScreen()),
-                        );
+                        context.go('/organizer');
                       },
                     ),
                     const Divider(),

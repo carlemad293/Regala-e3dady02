@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:go_router/go_router.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +12,7 @@ import '../../../app/theme/glass_surface.dart';
 
 class SignInScreen extends StatefulWidget {
   static Future<bool> isUserLoggedIn() async {
+    if (kIsWeb) return FirebaseAuth.instance.currentUser != null;
     final prefs = await SharedPreferences.getInstance();
     final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
 
@@ -69,6 +72,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _loadCredentials() async {
+    if (kIsWeb) return;
     String? email = await _secureStorage.read(key: 'email');
     String? password = await _secureStorage.read(key: 'password');
     String? name = await _secureStorage.read(key: 'name');
@@ -86,12 +90,14 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _saveCredentials(
       String email, String password, String name) async {
+    if (kIsWeb) return;
     await _secureStorage.write(key: 'email', value: email);
     await _secureStorage.write(key: 'password', value: password);
     await _secureStorage.write(key: 'name', value: name);
   }
 
   Future<void> _saveLoginState(String email, String password) async {
+    if (kIsWeb) return;
     // This function will only handle the isLoggedIn flag
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isLoggedIn', true);
@@ -115,6 +121,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
 
     try {
+      if (kIsWeb) await _auth.setPersistence(Persistence.LOCAL);
       final userCredential =
           await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
@@ -163,15 +170,7 @@ class _SignInScreenState extends State<SignInScreen> {
           final points = userData['points'] ?? 0;
 
           if (mounted) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => HomeScreen(
-                  user: userCredential.user!,
-                  points: points,
-                ),
-              ),
-            );
+            context.go('/home');
           }
         }
       }

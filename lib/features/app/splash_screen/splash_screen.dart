@@ -49,7 +49,9 @@ class _SplashScreenState extends State<SplashScreen>
       // Check app version before proceeding
       await _checkAppVersion();
 
-      await _fetchImageUrl();
+      // The web app should restore the Firebase session immediately instead of
+      // downloading a splash image on every browser refresh.
+      if (!kIsWeb) await _fetchImageUrl();
       await _checkAuthAndNavigate();
     } catch (e) {
       print('Initialization error: $e');
@@ -157,6 +159,41 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthAndNavigate() async {
+    // Firebase Auth restores its persisted web session automatically. Reuse it
+    // instead of asking the browser to read and replay stored passwords.
+    final existingUser = FirebaseAuth.instance.currentUser;
+    if (kIsWeb && existingUser != null) {
+      try {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(existingUser.email)
+            .get();
+
+        if (userDoc.exists) {
+          final userData = userDoc.data() ?? <String, dynamic>{};
+          final points = userData['points'] ?? 0;
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => HomeScreen(
+                user: existingUser,
+                points: points,
+              ),
+            ),
+          );
+          return;
+        }
+      } catch (e) {
+        print('Web session restoration failed: $e');
+      }
+
+      // A stale or invalid Firebase session should not block access to login.
+      await FirebaseAuth.instance.signOut();
+      await _navigateToLogin();
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
 
@@ -167,15 +204,7 @@ class _SplashScreenState extends State<SplashScreen>
 
       if (email != null && password != null) {
         try {
-          // Check if Firebase is available before trying to use it
-          try {
-            Firebase.app();
-          } catch (e) {
-            print('Firebase not available, proceeding to login screen: $e');
-            await _navigateToLogin();
-            return;
-          }
-
+          Firebase.app();
           final userCredential =
               await FirebaseAuth.instance.signInWithEmailAndPassword(
             email: email,
@@ -189,33 +218,29 @@ class _SplashScreenState extends State<SplashScreen>
                 .get();
 
             if (userDoc.exists) {
-              final userData = userDoc.data() as Map<String, dynamic>;
+              final userData = userDoc.data() ?? <String, dynamic>{};
               final points = userData['points'] ?? 0;
 
-              // Initialize notifications for logged-in user
-              try {
-                await NotificationService().initialize();
-                print(
-                    'Notification service initialized for user: ${userCredential.user!.email}');
-              } catch (e) {
-                print('Failed to initialize notification service: $e');
+              if (!kIsWeb) {
+                try {
+                  await NotificationService().initialize();
+                } catch (e) {
+                  print('Failed to initialize user notifications: $e');
+                }
+                await Future.delayed(const Duration(milliseconds: 2500));
               }
 
-              // Optimized: Reduced from 5 seconds to 2.5 seconds
-              await Future.delayed(const Duration(milliseconds: 2500));
-
-              if (mounted) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => HomeScreen(
-                      user: userCredential.user!,
-                      points: points,
-                    ),
+              if (!mounted) return;
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => HomeScreen(
+                    user: userCredential.user!,
+                    points: points,
                   ),
-                );
-                return;
-              }
+                ),
+              );
+              return;
             }
           }
         } catch (e) {
@@ -230,8 +255,10 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _navigateToLogin() async {
-    // Optimized: Reduced from 5 seconds to 2.5 seconds
-    await Future.delayed(const Duration(milliseconds: 2500));
+    // Keep the native splash timing, but never delay browser navigation.
+    if (!kIsWeb) {
+      await Future.delayed(const Duration(milliseconds: 2500));
+    }
 
     if (mounted) {
       Navigator.pushReplacement(

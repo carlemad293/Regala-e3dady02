@@ -72,6 +72,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _loadCredentials() async {
+    if (kIsWeb) return;
     String? email = await _secureStorage.read(key: 'email');
     String? password = await _secureStorage.read(key: 'password');
     String? name = await _secureStorage.read(key: 'name');

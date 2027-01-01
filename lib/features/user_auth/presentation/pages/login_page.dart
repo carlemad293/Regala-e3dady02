@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_page.dart';
 import '../../../app/notification_service.dart';
+import '../../../app/theme/glass_surface.dart';
 
 class SignInScreen extends StatefulWidget {
   static Future<bool> isUserLoggedIn() async {
@@ -225,12 +226,8 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Padding(
                 padding:
                     const EdgeInsets.only(top: 20.0, left: 25.0, right: 25.0),
-                child: Card(
-                  elevation: 6,
-                  color: isDark ? Color(0xFF2A2A2A) : Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
+                child: GlassSurface(
+                  borderRadius: BorderRadius.circular(24),
                   child: Container(
                     width: MediaQuery.of(context).size.width < 550
                         ? MediaQuery.of(context).size.width - 50

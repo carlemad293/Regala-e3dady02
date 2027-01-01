@@ -97,7 +97,7 @@ void main() async {
     ),
   );
 
-  // Let the first web frame render before starting notification setup.
+  // Keep notification setup off the critical first-render path on web.
   // Mobile notification initialization remains unchanged.
   if (kIsWeb) {
     Future<void>.delayed(const Duration(seconds: 8), () async {

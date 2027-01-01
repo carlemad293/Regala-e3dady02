@@ -77,78 +77,119 @@ class _AccountScreenPageState extends State<AccountScreen>
 
   Future<void> _loadUserData() async {
     try {
+      // Load the small profile document first so the account screen can render
+      // without waiting for the points-history migration/query.
       final doc = await _userDoc.get();
       if (!doc.exists) return;
       final data = doc.data() as Map<String, dynamic>;
-      if (_nameController.text.isEmpty) _nameController.text = data['name'] as String? ?? '';
-      _points = data['points'] as int? ?? 0;
-      _imageUrl = data['image_url'] as String?;
-
-      // One-time migration to a subcollection. Keep the old field until the
-      // migrated records can be read back successfully.
       final legacy = data['points_history'] as List<dynamic>? ?? [];
+
+      if (!mounted) return;
+      setState(() {
+        if (_nameController.text.isEmpty) {
+          _nameController.text = data['name'] as String? ?? '';
+        }
+        _points = data['points'] as int? ?? 0;
+        _imageUrl = data['image_url'] as String?;
+      });
+
+      // History work is deliberately detached from the first account render.
+      _loadPointsHistory(legacy);
+    } catch (e) {
+      print('Error loading account data: $e');
+      if (mounted) _showMessage('Failed to load account data', isError: true);
+    }
+  }
+
+  Future<void> _loadPointsHistory(List<dynamic> legacy) async {
+    try {
       final historyCollection = _userDoc.collection('points_history');
-      List<PointsHistory> history = [];
-      try {
-        if (legacy.isNotEmpty) {
-          for (var offset = 0; offset < legacy.length; offset += 400) {
-            final batch = FirebaseFirestore.instance.batch();
-            final limit = (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
-            for (var index = offset; index < limit; index++) {
-              final item = Map<String, dynamic>.from(legacy[index] as Map);
-              batch.set(historyCollection.doc('legacy_${index.toString().padLeft(8, '0')}'), {
+
+      // Migrate old embedded history in bounded batches only when it exists.
+      if (legacy.isNotEmpty) {
+        for (var offset = 0; offset < legacy.length; offset += 400) {
+          final batch = FirebaseFirestore.instance.batch();
+          final limit =
+              (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
+          for (var index = offset; index < limit; index++) {
+            final item = Map<String, dynamic>.from(legacy[index] as Map);
+            batch.set(
+              historyCollection.doc(
+                'legacy_${index.toString().padLeft(8, '0')}',
+              ),
+              {
                 'points': item['points'],
                 'timestamp': item['timestamp'],
                 'legacyIndex': index,
-              });
-            }
-            await batch.commit();
+              },
+            );
           }
+          await batch.commit();
         }
+      }
 
-        final snapshot = await historyCollection
-            .orderBy('timestamp', descending: true)
-            .limit(60)
-            .get();
-        history = snapshot.docs.map((document) {
-          final item = document.data();
-          final stamp = item['timestamp'];
-          return PointsHistory(
-            points: (item['points'] as num).toInt(),
-            timestamp: stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
-          );
-        }).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      final snapshot = await historyCollection
+          .orderBy('timestamp', descending: true)
+          .limit(30)
+          .get();
+      var history = snapshot.docs.map((document) {
+        final item = document.data();
+        final stamp = item['timestamp'];
+        return PointsHistory(
+          points: (item['points'] as num).toInt(),
+          timestamp:
+              stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
+        );
+      }).toList()
+        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
-        // Delete the embedded array only after the new collection is readable.
-        if (legacy.isNotEmpty) {
-          await _userDoc.update({'points_history': FieldValue.delete()});
-        }
-      } catch (migrationError) {
-        // If Firestore rules do not yet allow this subcollection, preserve the
-        // original data and render its latest 60 entries until rules are fixed.
-        print('Points history migration/read failed; using legacy data: $migrationError');
-        final recentLegacy = legacy.skip(legacy.length > 60 ? legacy.length - 60 : 0);
-        history = recentLegacy.map((entry) {
-          final item = Map<String, dynamic>.from(entry as Map);
-          final stamp = item['timestamp'];
-          return PointsHistory(
-            points: (item['points'] as num).toInt(),
-            timestamp: stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
-          );
-        }).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      // Remove legacy data only after the migrated collection is readable.
+      if (legacy.isNotEmpty) {
+        await _userDoc.update({'points_history': FieldValue.delete()});
       }
 
       if (history.isNotEmpty && history.first.points > 0) {
-        history.insert(0, PointsHistory(
-          points: 0,
-          timestamp: history.first.timestamp.subtract(const Duration(days: 1)),
-        ));
+        history.insert(
+          0,
+          PointsHistory(
+            points: 0,
+            timestamp: history.first.timestamp.subtract(
+              const Duration(days: 1),
+            ),
+          ),
+        );
       }
       if (!mounted) return;
       setState(() => _pointsHistory = history);
     } catch (e) {
-      print('Error loading account data: $e');
-      if (mounted) _showMessage('Failed to load account data', isError: true);
+      print('Points history load/migration failed: $e');
+      // Keep the profile usable even if history permissions/network fail.
+      if (legacy.isNotEmpty && mounted) {
+        final recentLegacy =
+            legacy.skip(legacy.length > 30 ? legacy.length - 30 : 0);
+        final history = recentLegacy.map((entry) {
+          final item = Map<String, dynamic>.from(entry as Map);
+          final stamp = item['timestamp'];
+          return PointsHistory(
+            points: (item['points'] as num).toInt(),
+            timestamp:
+                stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
+          );
+        }).toList()
+          ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+        if (history.isNotEmpty && history.first.points > 0) {
+          history.insert(
+            0,
+            PointsHistory(
+              points: 0,
+              timestamp: history.first.timestamp.subtract(
+                const Duration(days: 1),
+              ),
+            ),
+          );
+        }
+        setState(() => _pointsHistory = history);
+      }
     }
   }
 
@@ -481,8 +522,8 @@ class _AccountScreenPageState extends State<AccountScreen>
                                                 : Colors.white,
                                             backgroundImage: _imageUrl != null &&
                                                     _imageUrl!.isNotEmpty
-                                                ? NetworkImage(_imageUrl!)
-                                                : const AssetImage('assets/img.png'),
+                                                ? NetworkImage(_imageUrl!) as ImageProvider<Object>
+                                                : const AssetImage('assets/img.png') as ImageProvider<Object>,
                                           ),
                                         ),
                                 ),
@@ -886,14 +927,12 @@ class PointsProgressCard extends StatelessWidget {
             SizedBox(height: 20),
             Container(
               height: 200,
-              color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+              color: Colors.transparent,
               child: RepaintBoundary(
                 child: LineChart(
+                  duration: Duration.zero,
                   LineChartData(
-                    // Match the chart canvas to its parent card so no opaque
-                    // black/white plot rectangle appears in either theme.
-                    backgroundColor:
-                        isDark ? const Color(0xFF2A2A2A) : Colors.white,
+                    backgroundColor: Colors.transparent,
                     gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,

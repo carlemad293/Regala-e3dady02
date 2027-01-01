@@ -59,13 +59,8 @@ class _AccountScreenPageState extends State<AccountScreen>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadUserData(); // Refresh data when dependencies change
-  }
-
-  @override
   void dispose() {
+    _nameController.dispose();
     _snackBarController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -427,11 +422,8 @@ class _AccountScreenPageState extends State<AccountScreen>
                                     border: Border.all(
                                         color: Colors.blueAccent, width: 3),
                                   ),
-                                  child: FutureBuilder<void>(
-                                    future: _loadUserData(),
-                                    builder: (context, snapshot) {
-                                      if (_isLoadingImage) {
-                                        return CircleAvatar(
+                                  child: _isLoadingImage
+                                      ? CircleAvatar(
                                           radius: 70,
                                           backgroundColor: isDark
                                               ? Color(0xFF3A3A3A)
@@ -441,9 +433,8 @@ class _AccountScreenPageState extends State<AccountScreen>
                                                 AlwaysStoppedAnimation<Color>(
                                                     Colors.blueAccent),
                                           ),
-                                        );
-                                      } else {
-                                        return GestureDetector(
+                                        )
+                                      : GestureDetector(
                                           onTap: () {
                                             if (_imageUrl != null &&
                                                 _imageUrl!.isNotEmpty) {
@@ -460,10 +451,7 @@ class _AccountScreenPageState extends State<AccountScreen>
                                                 : AssetImage('assets/img.png')
                                                     as ImageProvider,
                                           ),
-                                        );
-                                      }
-                                    },
-                                  ),
+                                        ),
                                 ),
                                 Positioned(
                                   bottom: 0,

@@ -73,13 +73,27 @@ class _AdminUniversalPointsScreenState
           'timestamp': Timestamp.fromDate(DateTime.now()),
         };
 
-        await userDoc.set({
-          'points': newPoints,
-          'points_history': FieldValue.arrayUnion([historyEntry]),
-        }, SetOptions(merge: true));
+        final batch = FirebaseFirestore.instance.batch();
+        batch.set(userDoc, {'points': newPoints}, SetOptions(merge: true));
+        batch.set(userDoc.collection('points_history').doc(), historyEntry);
+        await batch.commit();
       }
     } catch (e) {
       print('Failed to update points: $e');
+    }
+  }
+
+  Future<void> _clearPointsHistory(DocumentReference userDoc) async {
+    final snapshot = await userDoc.collection('points_history').get();
+    for (var offset = 0; offset < snapshot.docs.length; offset += 400) {
+      final batch = FirebaseFirestore.instance.batch();
+      final end = (offset + 400 < snapshot.docs.length)
+          ? offset + 400
+          : snapshot.docs.length;
+      for (var index = offset; index < end; index++) {
+        batch.delete(snapshot.docs[index].reference);
+      }
+      await batch.commit();
     }
   }
 
@@ -231,13 +245,13 @@ class _AdminUniversalPointsScreenState
                       'timestamp': Timestamp.fromDate(DateTime.now()),
                     };
 
-                    await FirebaseFirestore.instance
+                    final userDoc = FirebaseFirestore.instance
                         .collection('users')
-                        .doc(email)
-                        .update({
-                      'points': newPoints,
-                      'points_history': FieldValue.arrayUnion([historyEntry]),
-                    });
+                        .doc(email);
+                    final batch = FirebaseFirestore.instance.batch();
+                    batch.update(userDoc, {'points': newPoints});
+                    batch.set(userDoc.collection('points_history').doc(), historyEntry);
+                    await batch.commit();
 
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('Points updated successfully')),
@@ -1370,7 +1384,7 @@ class _AdminUniversalPointsScreenState
           for (var userDoc in usersSnapshot.docs) {
             userBatch.update(userDoc.reference, {
               'points': 0,
-              'points_history': [],
+              'points_history': FieldValue.delete(),
             });
           }
 
@@ -1384,6 +1398,10 @@ class _AdminUniversalPointsScreenState
             userBatch.commit(),
             requestBatch.commit(),
           ]);
+
+          await Future.wait(
+            usersSnapshot.docs.map((userDoc) => _clearPointsHistory(userDoc.reference)),
+          );
 
           // Close loading indicator
           Navigator.pop(context);

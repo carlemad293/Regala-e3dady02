@@ -83,37 +83,59 @@ class _AccountScreenPageState extends State<AccountScreen>
       _points = data['points'] as int? ?? 0;
       _imageUrl = data['image_url'] as String?;
 
-      // One-time migration: keep the embedded source until all batches succeed.
+      // One-time migration to a subcollection. Keep the old field until the
+      // migrated records can be read back successfully.
       final legacy = data['points_history'] as List<dynamic>? ?? [];
       final historyCollection = _userDoc.collection('points_history');
-      if (legacy.isNotEmpty) {
-        // Deterministic IDs make retries safe if a previous batch was interrupted.
-        for (var offset = 0; offset < legacy.length; offset += 400) {
-          final batch = FirebaseFirestore.instance.batch();
-          final limit = (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
-          for (var index = offset; index < limit; index++) {
-            final item = Map<String, dynamic>.from(legacy[index] as Map);
-            batch.set(historyCollection.doc('legacy_${index.toString().padLeft(8, '0')}'), {
-              'points': item['points'],
-              'timestamp': item['timestamp'],
-              'legacyIndex': index,
-            });
+      List<PointsHistory> history = [];
+      try {
+        if (legacy.isNotEmpty) {
+          for (var offset = 0; offset < legacy.length; offset += 400) {
+            final batch = FirebaseFirestore.instance.batch();
+            final limit = (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
+            for (var index = offset; index < limit; index++) {
+              final item = Map<String, dynamic>.from(legacy[index] as Map);
+              batch.set(historyCollection.doc('legacy_${index.toString().padLeft(8, '0')}'), {
+                'points': item['points'],
+                'timestamp': item['timestamp'],
+                'legacyIndex': index,
+              });
+            }
+            await batch.commit();
           }
-          await batch.commit();
         }
-        await _userDoc.update({'points_history': FieldValue.delete()});
-      }
 
-      // Only retrieve the latest 60 history records for the chart.
-      final snapshot = await historyCollection.orderBy('timestamp', descending: true).limit(60).get();
-      final history = snapshot.docs.map((document) {
-        final item = document.data();
-        final stamp = item['timestamp'];
-        return PointsHistory(
-          points: (item['points'] as num).toInt(),
-          timestamp: stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
-        );
-      }).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+        final snapshot = await historyCollection
+            .orderBy('timestamp', descending: true)
+            .limit(60)
+            .get();
+        history = snapshot.docs.map((document) {
+          final item = document.data();
+          final stamp = item['timestamp'];
+          return PointsHistory(
+            points: (item['points'] as num).toInt(),
+            timestamp: stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
+          );
+        }).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
+        // Delete the embedded array only after the new collection is readable.
+        if (legacy.isNotEmpty) {
+          await _userDoc.update({'points_history': FieldValue.delete()});
+        }
+      } catch (migrationError) {
+        // If Firestore rules do not yet allow this subcollection, preserve the
+        // original data and render its latest 60 entries until rules are fixed.
+        print('Points history migration/read failed; using legacy data: $migrationError');
+        final recentLegacy = legacy.skip(legacy.length > 60 ? legacy.length - 60 : 0);
+        history = recentLegacy.map((entry) {
+          final item = Map<String, dynamic>.from(entry as Map);
+          final stamp = item['timestamp'];
+          return PointsHistory(
+            points: (item['points'] as num).toInt(),
+            timestamp: stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
+          );
+        }).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      }
 
       if (history.isNotEmpty && history.first.points > 0) {
         history.insert(0, PointsHistory(

@@ -5,8 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:regala_e3dady/features/app/splash_screen/splash_screen.dart';
 import 'package:regala_e3dady/features/app/notification_service.dart';
 import 'package:provider/provider.dart';
@@ -387,36 +385,6 @@ ThemeData _buildLiquidGlassTheme(Brightness brightness) {
     ),
     visualDensity: VisualDensity.standard,
   );
-}
-
-Future<bool> _checkLoginStatus() async {
-  final prefs = await SharedPreferences.getInstance();
-  final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-
-  if (isLoggedIn) {
-    final secureStorage = FlutterSecureStorage();
-    final email = await secureStorage.read(key: 'email');
-    final password = await secureStorage.read(key: 'password');
-
-    if (email != null && password != null) {
-      try {
-        final userCredential =
-            await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email,
-          password: password,
-        );
-
-        if (userCredential.user != null) {
-          return true;
-        }
-      } catch (e) {
-        print('Auto-login check failed: $e');
-        await secureStorage.deleteAll();
-        await prefs.setBool('isLoggedIn', false);
-      }
-    }
-  }
-  return false;
 }
 
 Future<Map<String, dynamic>> _getUserData() async {

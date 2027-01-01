@@ -60,6 +60,7 @@ class _AccountScreenPageState extends State<AccountScreen>
 
   @override
   void dispose() {
+    _nameController.dispose();
     _snackBarController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -454,23 +455,19 @@ class _AccountScreenPageState extends State<AccountScreen>
                                     border: Border.all(
                                         color: Colors.blueAccent, width: 3),
                                   ),
-                                  child: FutureBuilder<void>(
-                                    future: _loadUserData(),
-                                    builder: (context, snapshot) {
-                                      if (_isLoadingImage) {
-                                        return CircleAvatar(
+                                  child: _isLoadingImage
+                                      ? CircleAvatar(
                                           radius: 70,
                                           backgroundColor: isDark
-                                              ? Color(0xFF3A3A3A)
+                                              ? const Color(0xFF3A3A3A)
                                               : Colors.white,
-                                          child: CircularProgressIndicator(
+                                          child: const CircularProgressIndicator(
                                             valueColor:
                                                 AlwaysStoppedAnimation<Color>(
                                                     Colors.blueAccent),
                                           ),
-                                        );
-                                      } else {
-                                        return GestureDetector(
+                                        )
+                                      : GestureDetector(
                                           onTap: () {
                                             if (_imageUrl != null &&
                                                 _imageUrl!.isNotEmpty) {
@@ -480,17 +477,14 @@ class _AccountScreenPageState extends State<AccountScreen>
                                           child: CircleAvatar(
                                             radius: 70,
                                             backgroundColor: isDark
-                                                ? Color(0xFF3A3A3A)
+                                                ? const Color(0xFF3A3A3A)
                                                 : Colors.white,
-                                            backgroundImage: _imageUrl != null
+                                            backgroundImage: _imageUrl != null &&
+                                                    _imageUrl!.isNotEmpty
                                                 ? NetworkImage(_imageUrl!)
-                                                : AssetImage('assets/img.png')
-                                                    as ImageProvider,
+                                                : const AssetImage('assets/img.png'),
                                           ),
-                                        );
-                                      }
-                                    },
-                                  ),
+                                        ),
                                 ),
                                 Positioned(
                                   bottom: 0,
@@ -850,10 +844,11 @@ class PointsProgressCard extends StatelessWidget {
 
     return Card(
       elevation: 4,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
-      color: isDark ? Color(0xFF2A2A2A) : Colors.white,
+      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -891,10 +886,15 @@ class PointsProgressCard extends StatelessWidget {
             SizedBox(height: 20),
             Container(
               height: 200,
-              child: LineChart(
-                LineChartData(
-                  backgroundColor: Colors.transparent,
-                  gridData: FlGridData(
+              color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+              child: RepaintBoundary(
+                child: LineChart(
+                  LineChartData(
+                    // Match the chart canvas to its parent card so no opaque
+                    // black/white plot rectangle appears in either theme.
+                    backgroundColor:
+                        isDark ? const Color(0xFF2A2A2A) : Colors.white,
+                    gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,
                     horizontalInterval: 1,
@@ -1011,6 +1011,7 @@ class PointsProgressCard extends StatelessWidget {
                           .map((e) => e.points.toDouble())
                           .reduce((a, b) => a > b ? a : b) *
                       1.1,
+                  ),
                 ),
               ),
             ),

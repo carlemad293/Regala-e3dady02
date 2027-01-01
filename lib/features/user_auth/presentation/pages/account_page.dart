@@ -59,8 +59,13 @@ class _AccountScreenPageState extends State<AccountScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadUserData(); // Refresh data when dependencies change
+  }
+
+  @override
   void dispose() {
-    _nameController.dispose();
     _snackBarController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -89,26 +94,10 @@ class _AccountScreenPageState extends State<AccountScreen>
 
           // Load points history
           final historyData = data['points_history'] as List<dynamic>? ?? [];
-
-          // Sample raw Firestore entries before timestamp conversion and model
-          // allocation so both parsing and chart rendering stay bounded.
-          const maxChartPoints = 32;
-          final sampledHistory = <dynamic>[];
-          if (historyData.length > maxChartPoints) {
-            for (var i = 0; i < maxChartPoints; i++) {
-              final index = (i * (historyData.length - 1) /
-                      (maxChartPoints - 1))
-                  .round();
-              sampledHistory.add(historyData[index]);
-            }
-          } else {
-            sampledHistory.addAll(historyData);
-          }
-
-          _pointsHistory = sampledHistory.map((item) {
+          _pointsHistory = historyData.map((item) {
             final map = item as Map<String, dynamic>;
             return PointsHistory(
-              points: (map['points'] as num).toInt(),
+              points: map['points'] as int,
               timestamp: (map['timestamp'] as Timestamp).toDate(),
             );
           }).toList();
@@ -438,8 +427,11 @@ class _AccountScreenPageState extends State<AccountScreen>
                                     border: Border.all(
                                         color: Colors.blueAccent, width: 3),
                                   ),
-                                  child: _isLoadingImage
-                                      ? CircleAvatar(
+                                  child: FutureBuilder<void>(
+                                    future: _loadUserData(),
+                                    builder: (context, snapshot) {
+                                      if (_isLoadingImage) {
+                                        return CircleAvatar(
                                           radius: 70,
                                           backgroundColor: isDark
                                               ? Color(0xFF3A3A3A)
@@ -449,8 +441,9 @@ class _AccountScreenPageState extends State<AccountScreen>
                                                 AlwaysStoppedAnimation<Color>(
                                                     Colors.blueAccent),
                                           ),
-                                        )
-                                      : GestureDetector(
+                                        );
+                                      } else {
+                                        return GestureDetector(
                                           onTap: () {
                                             if (_imageUrl != null &&
                                                 _imageUrl!.isNotEmpty) {
@@ -467,7 +460,10 @@ class _AccountScreenPageState extends State<AccountScreen>
                                                 : AssetImage('assets/img.png')
                                                     as ImageProvider,
                                           ),
-                                        ),
+                                        );
+                                      }
+                                    },
+                                  ),
                                 ),
                                 Positioned(
                                   bottom: 0,
@@ -945,37 +941,57 @@ class PointsProgressCard extends StatelessWidget {
                     ),
                   ),
                   borderData: FlBorderData(show: false),
-                  backgroundColor:
-                      isDark ? const Color(0xFF2A2A2A) : Colors.white,
                   lineBarsData: [
-                    LineChartBarData(
-                      spots: pointsHistory
-                          .asMap()
-                          .entries
-                          .map((entry) => FlSpot(
-                                entry.key.toDouble(),
-                                entry.value.points.toDouble(),
-                              ))
-                          .toList(growable: false),
-                      isCurved: false,
-                      color: Colors.blueAccent,
-                      barWidth: 3,
-                      isStrokeCapRound: true,
-                      dotData: FlDotData(show: false),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: Colors.blueAccent.withValues(alpha: 0.10),
-                      ),
-                    ),
+                    ...pointsHistory
+                        .asMap()
+                        .entries
+                        .map((entry) {
+                          if (entry.key == 0) return null;
+
+                          final currentPoint = entry.value.points.toDouble();
+                          final previousPoint =
+                              pointsHistory[entry.key - 1].points.toDouble();
+                          final isIncreasing = currentPoint >= previousPoint;
+
+                          return LineChartBarData(
+                            spots: [
+                              FlSpot((entry.key - 1).toDouble(), previousPoint),
+                              FlSpot(entry.key.toDouble(), currentPoint),
+                            ],
+                            isCurved: true,
+                            curveSmoothness: 0.7,
+                            color: isIncreasing ? Colors.green : Colors.red,
+                            barWidth: 3,
+                            isStrokeCapRound: true,
+                            dotData: FlDotData(
+                              show: true,
+                              getDotPainter: (spot, percent, barData, index) {
+                                return FlDotCirclePainter(
+                                  radius: 4,
+                                  color:
+                                      isIncreasing ? Colors.green : Colors.red,
+                                  strokeWidth: 2,
+                                  strokeColor:
+                                      isDark ? Colors.white : Colors.white,
+                                );
+                              },
+                            ),
+                            belowBarData: BarAreaData(
+                              show: true,
+                              color: (isIncreasing ? Colors.green : Colors.red)
+                                  .withValues(alpha: 0.1),
+                            ),
+                          );
+                        })
+                        .whereType<LineChartBarData>()
+                        .toList(),
                   ],
                   minY: 0,
-                  maxY: (pointsHistory
-                              .map((e) => e.points.toDouble())
-                              .reduce((a, b) => a > b ? a : b) *
-                          1.1)
-                      .clamp(1.0, double.infinity).toDouble(),
+                  maxY: pointsHistory
+                          .map((e) => e.points.toDouble())
+                          .reduce((a, b) => a > b ? a : b) *
+                      1.1,
                 ),
-                duration: Duration.zero,
               ),
             ),
             SizedBox(height: 16),

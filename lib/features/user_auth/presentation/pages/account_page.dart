@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:go_router/go_router.dart';
 import 'models/app_drawer.dart';
 import 'dart:convert';
-import 'login_page.dart';
 
 class PointsHistory {
   final int points;
@@ -59,12 +59,6 @@ class _AccountScreenPageState extends State<AccountScreen>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadUserData(); // Refresh data when dependencies change
-  }
-
-  @override
   void dispose() {
     _snackBarController.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -83,44 +77,57 @@ class _AccountScreenPageState extends State<AccountScreen>
   Future<void> _loadUserData() async {
     try {
       final doc = await _userDoc.get();
-      if (doc.exists) {
-        final data = doc.data() as Map<String, dynamic>;
-        setState(() {
-          if (_nameController.text.isEmpty) {
-            _nameController.text = data['name'] as String? ?? '';
-          }
-          _points = data['points'] as int? ?? 0;
-          _imageUrl = data['image_url'] as String?;
+      if (!doc.exists) return;
+      final data = doc.data() as Map<String, dynamic>;
+      if (_nameController.text.isEmpty) _nameController.text = data['name'] as String? ?? '';
+      _points = data['points'] as int? ?? 0;
+      _imageUrl = data['image_url'] as String?;
 
-          // Load points history
-          final historyData = data['points_history'] as List<dynamic>? ?? [];
-          _pointsHistory = historyData.map((item) {
-            final map = item as Map<String, dynamic>;
-            return PointsHistory(
-              points: map['points'] as int,
-              timestamp: (map['timestamp'] as Timestamp).toDate(),
-            );
-          }).toList();
-
-          // Only modify history if it exists but doesn't start with zero
-          if (_pointsHistory.isNotEmpty && _pointsHistory.first.points > 0) {
-            // If first entry is not zero, add a zero entry before it
-            final firstEntryDate = _pointsHistory.first.timestamp;
-            final startDate = firstEntryDate.subtract(Duration(days: 1));
-            _pointsHistory.insert(
-                0,
-                PointsHistory(
-                  points: 0,
-                  timestamp: startDate,
-                ));
+      // One-time migration: keep the embedded source until all batches succeed.
+      final legacy = data['points_history'] as List<dynamic>? ?? [];
+      final historyCollection = _userDoc.collection('points_history');
+      if (legacy.isNotEmpty) {
+        final existing = await historyCollection.limit(1).get();
+        if (existing.docs.isEmpty) {
+          for (var offset = 0; offset < legacy.length; offset += 400) {
+            final batch = FirebaseFirestore.instance.batch();
+            final limit = (offset + 400 < legacy.length) ? offset + 400 : legacy.length;
+            for (var index = offset; index < limit; index++) {
+              final item = Map<String, dynamic>.from(legacy[index] as Map);
+              batch.set(historyCollection.doc('legacy_${index.toString().padLeft(8, '0')}'), {
+                'points': item['points'],
+                'timestamp': item['timestamp'],
+                'legacyIndex': index,
+              });
+            }
+            await batch.commit();
           }
-        });
+        }
+        await _userDoc.update({'points_history': FieldValue.delete()});
       }
+
+      // Only retrieve the latest 60 history records for the chart.
+      final snapshot = await historyCollection.orderBy('timestamp', descending: true).limit(60).get();
+      final history = snapshot.docs.map((document) {
+        final item = document.data();
+        final stamp = item['timestamp'];
+        return PointsHistory(
+          points: (item['points'] as num).toInt(),
+          timestamp: stamp is Timestamp ? stamp.toDate() : stamp as DateTime,
+        );
+      }).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
+      if (history.isNotEmpty && history.first.points > 0) {
+        history.insert(0, PointsHistory(
+          points: 0,
+          timestamp: history.first.timestamp.subtract(const Duration(days: 1)),
+        ));
+      }
+      if (!mounted) return;
+      setState(() => _pointsHistory = history);
     } catch (e) {
-      print('Error loading user data: $e');
-      if (mounted) {
-        _showMessage('Failed to load user data', isError: true);
-      }
+      print('Error loading account data: $e');
+      if (mounted) _showMessage('Failed to load account data', isError: true);
     }
   }
 
@@ -874,6 +881,7 @@ class PointsProgressCard extends StatelessWidget {
               height: 200,
               child: LineChart(
                 LineChartData(
+                  backgroundColor: Colors.transparent,
                   gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,

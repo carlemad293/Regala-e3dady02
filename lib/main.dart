@@ -119,75 +119,217 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    final theme = themeProvider.themeMode == ThemeMode.dark
-        ? ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.blue,
-              brightness: Brightness.dark,
-            ),
-            textTheme: GoogleFonts.poppinsTextTheme(
-              Theme.of(context).textTheme,
-            ),
-            appBarTheme: AppBarTheme(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              iconTheme: IconThemeData(color: Colors.white),
-              titleTextStyle: GoogleFonts.poppins(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            drawerTheme: DrawerThemeData(
-              backgroundColor: Color(0xFF1A1A1A),
-              elevation: 0,
-            ),
-            cardColor: Color(0xFF2A2A2A),
-            scaffoldBackgroundColor: Color(0xFF121212),
-          )
-        : ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.light,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.blue,
-              brightness: Brightness.light,
-            ),
-            textTheme: GoogleFonts.poppinsTextTheme(
-              Theme.of(context).textTheme,
-            ),
-            appBarTheme: AppBarTheme(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              iconTheme: IconThemeData(color: Colors.white),
-              titleTextStyle: GoogleFonts.poppins(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            drawerTheme: DrawerThemeData(
-              backgroundColor: Colors.white,
-              elevation: 0,
-            ),
-            cardColor: Colors.white,
-          );
+
+    final lightTheme = _buildLiquidGlassTheme(Brightness.light);
+    final darkTheme = _buildLiquidGlassTheme(Brightness.dark);
 
     return AnimatedTheme(
-      data: theme,
-      duration: Duration(milliseconds: 350),
+      data: themeProvider.themeMode == ThemeMode.dark ? darkTheme : lightTheme,
+      duration: const Duration(milliseconds: 350),
       curve: Curves.easeInOut,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         title: "Regala e3dady",
         themeMode: themeProvider.themeMode,
-        theme: theme,
-        darkTheme: theme,
+        theme: lightTheme,
+        darkTheme: darkTheme,
         home: SplashScreen(),
       ),
     );
   }
+}
+
+ThemeData _buildLiquidGlassTheme(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  const accent = Color(0xFF80B9FF);
+  final background = isDark ? const Color(0xFF090D16) : const Color(0xFFF0F4FA);
+  final surface = isDark
+      ? const Color(0xCC1B2433)
+      : const Color(0xCCFFFFFF);
+  final foreground = isDark ? Colors.white : const Color(0xFF172033);
+  final muted = isDark ? const Color(0xFFB5C0D0) : const Color(0xFF5D687A);
+  final outline = isDark
+      ? Colors.white.withOpacity(0.16)
+      : const Color(0xFF8795AA).withOpacity(0.24);
+
+  final scheme = ColorScheme.fromSeed(
+    seedColor: accent,
+    brightness: brightness,
+    primary: isDark ? const Color(0xFF9BCBFF) : const Color(0xFF1769C2),
+    secondary: isDark ? const Color(0xFFB8C8E8) : const Color(0xFF526D98),
+    surface: surface,
+    background: background,
+    error: isDark ? const Color(0xFFFF8A8A) : const Color(0xFFB3261E),
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: background,
+    canvasColor: background,
+    textTheme: GoogleFonts.poppinsTextTheme(
+      ThemeData(brightness: brightness).textTheme,
+    ).apply(
+      bodyColor: foreground,
+      displayColor: foreground,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: surface.withOpacity(0.72),
+      foregroundColor: foreground,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      surfaceTintColor: Colors.transparent,
+      iconTheme: IconThemeData(color: foreground),
+      titleTextStyle: GoogleFonts.poppins(
+        color: foreground,
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    cardColor: surface,
+    drawerTheme: DrawerThemeData(
+      backgroundColor: isDark
+          ? const Color(0xF21A2331)
+          : const Color(0xF2F8FAFF),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: isDark
+          ? const Color(0xF21B2534)
+          : const Color(0xF7FFFFFF),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(color: outline),
+      ),
+      titleTextStyle: GoogleFonts.poppins(
+        color: foreground,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+      contentTextStyle: GoogleFonts.poppins(color: muted, fontSize: 14),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: isDark
+          ? Colors.white.withOpacity(0.065)
+          : Colors.white.withOpacity(0.72),
+      hintStyle: TextStyle(color: muted.withOpacity(0.8)),
+      labelStyle: TextStyle(color: muted),
+      prefixIconColor: muted,
+      suffixIconColor: muted,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: outline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.primary, width: 1.6),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.error, width: 1.6),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isDark
+            ? const Color(0xFFB8D7FF).withOpacity(0.2)
+            : const Color(0xFF1769C2),
+        foregroundColor: isDark ? Colors.white : Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: isDark ? const Color(0xFF31577F) : const Color(0xFF1769C2),
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: foreground,
+        side: BorderSide(color: outline),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: scheme.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: isDark ? const Color(0xFF344D6B) : const Color(0xFF1769C2),
+      foregroundColor: Colors.white,
+      elevation: 4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: isDark
+          ? const Color(0xF21B2534)
+          : const Color(0xF7FFFFFF),
+      modalBackgroundColor: isDark
+          ? const Color(0xF21B2534)
+          : const Color(0xF7FFFFFF),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: isDark ? const Color(0xF21B2534) : const Color(0xF7FFFFFF),
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: outline),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: isDark ? const Color(0xFF293548) : const Color(0xFF26364B),
+      contentTextStyle: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    dividerTheme: DividerThemeData(
+      color: outline,
+      thickness: 0.7,
+      space: 1,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
+      linearTrackColor: scheme.primary.withOpacity(0.16),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: muted,
+      textColor: foreground,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    visualDensity: VisualDensity.standard,
+  );
 }
 
 Future<bool> _checkLoginStatus() async {

@@ -89,13 +89,29 @@ class _AccountScreenPageState extends State<AccountScreen>
 
           // Load points history
           final historyData = data['points_history'] as List<dynamic>? ?? [];
-          _pointsHistory = historyData.map((item) {
+          final parsedHistory = historyData.map((item) {
             final map = item as Map<String, dynamic>;
             return PointsHistory(
-              points: map['points'] as int,
+              points: (map['points'] as num).toInt(),
               timestamp: (map['timestamp'] as Timestamp).toDate(),
             );
           }).toList();
+
+          // Keep the graph responsive on web when a profile has a long history.
+          // Preserve the first and latest records while evenly sampling the rest.
+          const maxChartPoints = 48;
+          if (parsedHistory.length > maxChartPoints) {
+            final sampled = <PointsHistory>[];
+            for (var i = 0; i < maxChartPoints; i++) {
+              final index = (i * (parsedHistory.length - 1) /
+                      (maxChartPoints - 1))
+                  .round();
+              sampled.add(parsedHistory[index]);
+            }
+            _pointsHistory = sampled;
+          } else {
+            _pointsHistory = parsedHistory;
+          }
 
           // Only modify history if it exists but doesn't start with zero
           if (_pointsHistory.isNotEmpty && _pointsHistory.first.points > 0) {

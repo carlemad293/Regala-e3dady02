@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -157,88 +158,53 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthAndNavigate() async {
+    if (kIsWeb) {
+      try {
+        await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+        final user = await FirebaseAuth.instance.authStateChanges().first;
+        if (user != null) {
+          try { await NotificationService().initialize(); }
+          catch (e) { print('Notification initialization failed: $e'); }
+          if (mounted) context.go('/home');
+        } else if (mounted) {
+          context.go('/login');
+        }
+      } catch (e) {
+        print('Web Firebase session restoration failed: $e');
+        if (mounted) context.go('/login');
+      }
+      return;
+    }
+
+    // Retain saved-credential migration for native devices only.
     final prefs = await SharedPreferences.getInstance();
     final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-
     if (isLoggedIn) {
       final secureStorage = FlutterSecureStorage();
       final email = await secureStorage.read(key: 'email');
       final password = await secureStorage.read(key: 'password');
-
       if (email != null && password != null) {
         try {
-          // Check if Firebase is available before trying to use it
-          try {
-            Firebase.app();
-          } catch (e) {
-            print('Firebase not available, proceeding to login screen: $e');
-            await _navigateToLogin();
+          final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: password);
+          if (credential.user != null) {
+            try { await NotificationService().initialize(); }
+            catch (e) { print('Notification initialization failed: $e'); }
+            if (mounted) context.go('/home');
             return;
           }
-
-          final userCredential =
-              await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: email,
-            password: password,
-          );
-
-          if (userCredential.user != null) {
-            final userDoc = await FirebaseFirestore.instance
-                .collection('users')
-                .doc(userCredential.user!.email)
-                .get();
-
-            if (userDoc.exists) {
-              final userData = userDoc.data() as Map<String, dynamic>;
-              final points = userData['points'] ?? 0;
-
-              // Initialize notifications for logged-in user
-              try {
-                await NotificationService().initialize();
-                print(
-                    'Notification service initialized for user: ${userCredential.user!.email}');
-              } catch (e) {
-                print('Failed to initialize notification service: $e');
-              }
-
-              // Optimized: Reduced from 5 seconds to 2.5 seconds
-              await Future.delayed(const Duration(milliseconds: 2500));
-
-              if (mounted) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => HomeScreen(
-                      user: userCredential.user!,
-                      points: points,
-                    ),
-                  ),
-                );
-                return;
-              }
-            }
-          }
         } catch (e) {
-          print('Auto-login failed: $e');
+          print('Native auto-login failed: $e');
           await secureStorage.deleteAll();
           await prefs.setBool('isLoggedIn', false);
         }
       }
     }
-
     await _navigateToLogin();
   }
 
   Future<void> _navigateToLogin() async {
-    // Optimized: Reduced from 5 seconds to 2.5 seconds
     await Future.delayed(const Duration(milliseconds: 2500));
-
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => SignInScreen()),
-      );
-    }
+    if (mounted) context.go('/login');
   }
 
   Future<void> _fetchImageUrl() async {

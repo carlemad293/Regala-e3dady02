@@ -7,8 +7,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:regala_e3dady/features/app/splash_screen/splash_screen.dart';
-import 'package:regala_e3dady/features/user_auth/presentation/pages/home_page.dart';
-import 'package:regala_e3dady/features/user_auth/presentation/pages/login_page.dart';
 import 'package:regala_e3dady/features/app/notification_service.dart';
 import 'package:provider/provider.dart';
 import 'package:regala_e3dady/features/app/theme/theme_provider.dart';
@@ -97,24 +95,23 @@ void main() async {
     ),
   );
 
-  // Keep notification setup off the critical first-render path on web.
-  // Mobile notification initialization remains unchanged.
-  if (kIsWeb) {
-    Future<void>.delayed(const Duration(seconds: 8), () async {
-      try {
-        await NotificationService().initialize();
-        print('Web notification service initialized');
-      } catch (e) {
-        print('Web notification initialization failed: $e');
-      }
-    });
-  } else {
-    try {
-      await NotificationService().initialize();
-      print('Notification service initialized successfully');
-    } catch (e) {
-      print('Failed to initialize notification service: $e');
+  // Initialize Notification Service after app is running
+  try {
+    await NotificationService().initialize();
+    print('Notification service initialized successfully');
+
+    // For web, test token generation after a delay
+    if (kIsWeb) {
+      Future.delayed(Duration(seconds: 5), () async {
+        print('Testing web token generation...');
+        await NotificationService().forceTokenGeneration();
+
+        // Clean up any test tokens
+        await NotificationService().cleanupTestTokens();
+      });
     }
+  } catch (e) {
+    print('Failed to initialize notification service: $e');
   }
 }
 
@@ -136,68 +133,9 @@ class MyApp extends StatelessWidget {
         themeMode: themeProvider.themeMode,
         theme: lightTheme,
         darkTheme: darkTheme,
-        home: kIsWeb ? const WebStartupScreen() : const SplashScreen(),
+        home: SplashScreen(),
       ),
     );
-  }
-}
-
-class WebStartupScreen extends StatefulWidget {
-  const WebStartupScreen({super.key});
-
-  @override
-  State<WebStartupScreen> createState() => _WebStartupScreenState();
-}
-
-class _WebStartupScreenState extends State<WebStartupScreen> {
-  Widget? _destination;
-
-  @override
-  void initState() {
-    super.initState();
-    _restoreWebSession();
-  }
-
-  Future<void> _restoreWebSession() async {
-    try {
-      // Wait for Firebase Auth to finish restoring its persisted browser session.
-      final user = await FirebaseAuth.instance.authStateChanges().first.timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => FirebaseAuth.instance.currentUser,
-      );
-
-      if (user == null) {
-        if (mounted) setState(() => _destination = SignInScreen());
-        return;
-      }
-
-      final snapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.email)
-          .get();
-
-      if (!snapshot.exists) {
-        await FirebaseAuth.instance.signOut();
-        if (mounted) setState(() => _destination = SignInScreen());
-        return;
-      }
-
-      final points = snapshot.data()?['points'] ?? 0;
-      if (mounted) {
-        setState(() => _destination = HomeScreen(user: user, points: points));
-      }
-    } catch (error) {
-      debugPrint('Web session restoration failed: $error');
-      if (mounted) setState(() => _destination = SignInScreen());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _destination ??
-        const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
   }
 }
 
